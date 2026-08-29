@@ -7,17 +7,18 @@
     generated here with a FIXED SEED so the result is identical every run.
 
 What this script does, in order:
-  1. Load the real session-level outcomes.
-  2. Do a power calculation: how many sessions per arm to detect the target lift?
-  3. Draw a realistically-sized random sample and randomly assign control/treatment.
-  4. Inject a known, simulated treatment effect into the treatment arm.
-  5. Analyse it as if it were a real test:
-       two-proportion z-test, chi-square, (Fisher on the sample),
-       confidence interval for the absolute difference, practical-significance check.
-  6. Repeat the test on the FULL population to show statistical vs practical significance.
-  7. Write analytics/exports/ab_test_results.csv for Power BI.
+  1. Load the real session-level outcomes (ORDER BY session_id -> reproducible).
+  2. Power calculation: how many sessions per arm to detect the target lift?
+  3. Run ONE simulated experiment at that sample size (seed 42): draw the
+     sample, randomise 50/50, inject a known +6% relative effect, then analyse
+     it as a real test - two-proportion z-test, chi-square, Fisher (on the
+     sample), Newcombe CI for the absolute difference, practical-significance.
+  4. EMPIRICAL POWER: repeat the whole experiment on 400 fresh draws and report
+     the share that reach p < 0.05 (should be ~0.80).
+  5. Run the same effect on the FULL population (statistical vs practical sig).
+  6. Write analytics/exports/ab_test_results.csv for Power BI.
 
-Run:  python src/ab_test.py
+Run:  python src/ab_test.py     (~60s, mostly the 400-run power check)
 """
 from __future__ import annotations
 
@@ -42,13 +43,37 @@ SIMULATED_RELATIVE_UPLIFT = 0.06   # the "true" effect we secretly inject
 ALPHA = 0.05                       # 5% false-positive rate
 POWER = 0.80                       # 80% chance of detecting the effect if it's real
 MDE_PRACTICAL_PP = 0.30            # min effect the business cares about: +0.30 percentage points
+N_POWER_REPS = 400                 # replications for the empirical-power check
 
-EXPORT = Path(__file__).resolve().parents[1] / "analytics" / "exports" / "ab_test_results.csv"
+ROOT = Path(__file__).resolve().parents[1]
+EXPORT = ROOT / "analytics" / "exports" / "ab_test_results.csv"
+
+
+def ensure_base_table() -> None:
+    """Create ab_test_sessions from sql/06 if it isn't there yet, so this
+    script works straight after ingestion without a manual SQL step."""
+    from db import get_conn
+
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.ab_test_sessions')")
+        if cur.fetchone()[0] is None:
+            print("ab_test_sessions not found - building it from sql/06 ...")
+            cur.execute((ROOT / "sql" / "06_ab_test_dataset.sql").read_text())
+            conn.commit()
 
 
 def load_sessions() -> pd.DataFrame:
-    """Real session outcomes: one row per session, converted in {0,1}."""
-    return pd.read_sql("SELECT session_id, converted FROM ab_test_sessions", get_engine())
+    """Real session outcomes: one row per session, converted in {0,1}.
+
+    ORDER BY is essential: PostgreSQL does not guarantee row order without it,
+    and the simulation's random sampling must see the same rows in the same
+    order every run to be reproducible.
+    """
+    ensure_base_table()
+    return pd.read_sql(
+        "SELECT session_id, converted FROM ab_test_sessions ORDER BY session_id",
+        get_engine(),
+    )
 
 
 def required_sample_size(p0: float, rel_uplift: float) -> int:
@@ -134,6 +159,29 @@ def simulate(df: pd.DataFrame, n_per_arm: int | None, rng: np.random.Generator) 
     )
 
 
+def empirical_power(df: pd.DataFrame, n_per_arm: int, reps: int, seed: int) -> dict:
+    """Run the whole simulated experiment `reps` times on fresh random draws.
+
+    The share of runs that reach p < ALPHA is the test's *empirical* power - it
+    should land near the POWER we designed for (0.80). This is what tells us a
+    single non-significant draw is normal sampling variation, not a broken test.
+    """
+    rng = np.random.default_rng(seed)
+    sig = 0
+    uplifts, pvals = [], []
+    for _ in range(reps):
+        r = simulate(df, n_per_arm=n_per_arm, rng=rng)
+        sig += r["significant_5pct"]
+        uplifts.append(r["abs_uplift_pp"])
+        pvals.append(r["p_value"])
+    return {
+        "reps": reps,
+        "empirical_power": sig / reps,
+        "mean_abs_uplift_pp": float(np.mean(uplifts)),
+        "median_p_value": float(np.median(pvals)),
+    }
+
+
 def _print_report(title: str, r: dict) -> None:
     print(f"\n===== {title} =====")
     print(f"  control   : {r['conv_control']:>9,} / {r['n_control']:>10,}  = {r['rate_control']*100:.3f}%")
@@ -158,25 +206,42 @@ def main() -> None:
           f"at {int(POWER*100)}% power / a={ALPHA} -> ~{n_needed:,} sessions PER ARM "
           f"({2*n_needed:,} total).")
 
+    # --- one example experiment at the powered sample size (seed 42) ----------
     sample_result = simulate(df, n_per_arm=n_needed, rng=rng)
-    _print_report("SIMULATED TEST  (properly powered sample)", sample_result)
+    _print_report("ONE SIMULATED TEST  (powered sample, seed 42)", sample_result)
+    if not sample_result["significant_5pct"]:
+        print("  -> this particular draw is not significant; the power check below "
+              "shows that's expected ~20% of the time.")
 
+    # --- empirical power: repeat the experiment on many fresh draws ----------
+    power = empirical_power(df, n_needed, reps=N_POWER_REPS, seed=SEED + 1)
+    print(f"\n===== EMPIRICAL POWER  ({power['reps']} independent simulated tests) =====")
+    print(f"  significant at a=0.05 in {power['empirical_power']*100:.1f}% of runs "
+          f"(designed for {POWER*100:.0f}%)")
+    print(f"  mean observed absolute uplift : {power['mean_abs_uplift_pp']:+.3f} pp")
+    print(f"  median p-value                : {power['median_p_value']:.4f}")
+
+    # --- the same effect measured on the full population --------------------
     full_result = simulate(df, n_per_arm=None, rng=np.random.default_rng(SEED))
     _print_report("SAME EFFECT, FULL POPULATION  (~4.6M per arm)", full_result)
 
     print(
-        "\nNote: both runs inject the SAME true effect. The full-population run has a "
-        "far smaller p-value and a tighter CI - more data buys certainty, not a bigger "
-        "effect. Statistical significance is about confidence that the effect is non-zero; "
-        "business significance is whether the effect is big enough to act on."
+        "\nReading it: the test is correctly powered (~80% of draws detect the effect). "
+        "A single run can still land just short of significance - which is why the "
+        "confidence interval and the effect size matter more than the significant/"
+        "not-significant label. On the full population the same effect is unambiguous: "
+        "more data buys certainty, not a bigger effect."
     )
 
     out = pd.DataFrame([
-        {"scenario": "powered_sample", **sample_result},
+        {"scenario": "example_powered_draw", **sample_result},
         {"scenario": "full_population", **full_result},
     ])
     out["seed"] = SEED
     out["simulated_true_relative_uplift_pct"] = SIMULATED_RELATIVE_UPLIFT * 100
+    out["empirical_power_pct"] = round(power["empirical_power"] * 100, 1)
+    out["power_reps"] = power["reps"]
+    out["mean_abs_uplift_pp_over_reps"] = round(power["mean_abs_uplift_pp"], 3)
     EXPORT.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(EXPORT, index=False)
     print(f"\nWrote {EXPORT.relative_to(Path.cwd())}")

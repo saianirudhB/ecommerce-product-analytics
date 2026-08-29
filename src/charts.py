@@ -123,26 +123,36 @@ def daily_trend(eng) -> None:
 
 
 def ab_test() -> None:
+    import numpy as np
     p = Path(__file__).resolve().parents[1] / "analytics" / "exports" / "ab_test_results.csv"
     d = pd.read_csv(p).set_index("scenario")
-    r = d.loc["powered_sample"]
-    fig, ax = plt.subplots(figsize=(6.5, 3.8))
-    rates = [r["rate_control"] * 100, r["rate_treatment"] * 100]
-    # error bars = half-width of each arm's Wilson CI is not in the csv; use the
-    # diff CI to annotate instead, and simple sqrt(p(1-p)/n) whiskers for the bars
-    import numpy as np
-    se = [np.sqrt(x/100 * (1 - x/100) / n) * 100 * 1.96
-          for x, n in zip(rates, [r["n_control"], r["n_treatment"]])]
-    ax.bar(["Control", "Treatment"], rates, yerr=se, capsize=8, color=[MUTE, ACCENT])
-    ax.set_ylabel("Session conversion (%)")
-    ax.set_title("Simulated checkout A/B test (seed 42, powered sample)", loc="left", weight="bold")
-    for i, v in enumerate(rates):
-        ax.text(i, v + max(se) * 1.2, f"{v:.2f}%", ha="center")
-    ax.set_ylim(0, max(rates) * 1.35)
-    fig.text(0.01, -0.04,
-             f"Absolute uplift +{r['abs_uplift_pp']:.2f} pp  |  95% CI [{r['ci95_low_pp']:+.2f}, {r['ci95_high_pp']:+.2f}] pp  |  "
-             f"p = {r['p_value']:.4f}\nStatistically significant, but CI dips below the +0.30 pp business threshold "
-             f"→ extend the test.", fontsize=7.5, color=INK)
+
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4), sharey=True)
+    panels = [("example_powered_draw", "One powered test\n(~61k / arm, seed 42)"),
+              ("full_population", "Full population\n(~4.6M / arm)")]
+    for ax, (key, title) in zip(axes, panels):
+        r = d.loc[key]
+        rates = [r["rate_control"] * 100, r["rate_treatment"] * 100]
+        se = [np.sqrt(x/100 * (1 - x/100) / n) * 100 * 1.96
+              for x, n in zip(rates, [r["n_control"], r["n_treatment"]])]
+        ax.bar(["Control", "Treatment"], rates, yerr=se, capsize=7, color=[MUTE, ACCENT])
+        ax.set_title(title, loc="left", weight="bold", fontsize=10)
+        for i, v in enumerate(rates):
+            ax.text(i, v + max(se) * 1.4, f"{v:.2f}%", ha="center", fontsize=9)
+        sig = "significant" if r["significant_5pct"] else "NOT significant"
+        ax.set_xlabel(f"uplift {r['abs_uplift_pp']:+.2f} pp  |  p = {r['p_value']:.3g}\n"
+                      f"95% CI [{r['ci95_low_pp']:+.2f}, {r['ci95_high_pp']:+.2f}] pp  ({sig})",
+                      fontsize=8)
+    axes[0].set_ylabel("Session conversion (%)")
+    axes[0].set_ylim(0, max(d.loc['full_population', ['rate_control', 'rate_treatment']]) * 100 * 1.4)
+    ep = d["empirical_power_pct"].iloc[0]
+    mu = d["mean_abs_uplift_pp_over_reps"].iloc[0]
+    fig.suptitle("Simulated checkout A/B test — same +6% effect, different certainty",
+                 x=0.01, ha="left", weight="bold")
+    fig.text(0.01, -0.02,
+             f"Simulation (seed 42). Empirical power over {int(d['power_reps'].iloc[0])} runs = {ep:.0f}% "
+             f"(designed 80%); mean observed uplift {mu:+.2f} pp. One run can miss significance; "
+             f"the effect and CI matter more than the label.", fontsize=7.5, color=INK)
     _save(fig, "ab_test.png")
 
 

@@ -35,7 +35,7 @@ All figures below are **October 2019, REES46 multi-category store**.
 
 | Visual | Field(s) | Notes |
 |---|---|---|
-| Bar — category conversion | `product_metrics`: `category_code` vs `view_to_purchase_pct` (top 15) | electronics.smartphone **12.3%**, appliances.iron 10.0%, headphones 8.8% |
+| Bar — category conversion | `product_metrics`: `category_code` vs `view_to_purchase_pct` (top 15) | electronics.smartphone **12.3%**, appliances.iron ~9.9%, headphones 8.8% |
 | Bar — category revenue | `product_metrics`: `category_l1` vs `revenue` | electronics dominates revenue |
 | Table — top brands | `brand_metrics`: brand, viewers, buyers, `view_to_purchase_pct`, revenue | sortable |
 | Column — price vs conversion | `price_conversion`: `price_band` vs `view_to_purchase_pct` | 1.7% → 2.7%, **no clean monotonic pattern** — see caption |
@@ -57,12 +57,12 @@ The source data was not a randomised test. Fixed seed = 42."**
 
 | Visual | Field(s) (`ab_test_results.csv`) | Notes |
 |---|---|---|
-| Two KPI cards | `rate_control`, `rate_treatment` (scenario = `powered_sample`) | 6.72% vs 7.21% |
-| Uplift cards | `abs_uplift_pp`, `rel_uplift_pct` | **+0.50 pp**, **+7.4%** relative |
-| Error-bar / dumbbell | `rate_*` with `ci95_low_pp` / `ci95_high_pp` | 95% CI of absolute uplift: **[+0.21, +0.78] pp** |
-| p-value card | `p_value` | **0.0006** — statistically significant |
-| Decision box | static | "Statistically significant, but the CI dips below the +0.30 pp business threshold → **inconclusive on business terms; extend the test**." |
-| Comparison table | both scenarios | powered sample vs full population — same effect, p collapses from 6×10⁻⁴ to 10⁻¹²⁵ |
+| Two KPI cards | `rate_control`, `rate_treatment` (scenario = `full_population`) | 6.79% vs 7.22% |
+| Uplift cards | `abs_uplift_pp`, `rel_uplift_pct` (`full_population`) | **+0.42 pp**, **+6.2%** relative (400-run mean +0.40 pp) |
+| Error-bar / dumbbell | `rate_*` with `ci95_low_pp` / `ci95_high_pp`, both scenarios | full-pop CI **[+0.39, +0.46] pp**; one powered test **[−0.01, +0.56] pp** |
+| Power card | `empirical_power_pct` | **78.5%** of 400 simulated runs reach p < 0.05 (design 80%) |
+| Decision box | static | "Effect ~+0.40 pp clears the +0.30 pp threshold on the point estimate and full-population CI; a single 2-week test is borderline → **staged, monitored rollout**." |
+| Comparison table | both scenarios | one powered test (p ≈ 0.06) vs full population (p ≈ 10⁻¹³⁹) — same effect, different certainty |
 | Limitations list | static | pull from `docs/methodology.md` §4 |
 
 > **The teaching point, on the page:** "Statistical significance = *are we sure

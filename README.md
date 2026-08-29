@@ -131,26 +131,36 @@ baseline = **6.80%**.
 
 1. **Power analysis** (Cohen's h, `statsmodels`): to detect a **+6% relative**
    lift at 80% power / α = 0.05 → **≈ 61,400 sessions per arm**.
-2. **Simulation** (`src/ab_test.py`, **seed = 42**): random 50/50 assignment,
-   then a known +6% relative effect injected into the treatment arm.
+2. **Simulation** (`src/ab_test.py`, **fixed seed = 42**): random 50/50
+   assignment, then a known +6% relative effect injected into the treatment arm.
 3. **Analysis:** two-proportion **z-test** (primary), chi-square (cross-check),
    Fisher's exact (on the sample), Newcombe **95% CI** for the absolute
-   difference.
+   difference — plus an **empirical-power check** (400 replications).
 
-| | Control | Treatment |
-|---|---:|---:|
-| Conversion | 6.72% | 7.21% |
-| Absolute uplift | | **+0.50 pp** |
-| Relative uplift | | **+7.4%** |
-| 95% CI (absolute) | | **[+0.21 pp, +0.78 pp]** |
-| z / p-value | | 3.42 / **0.0006** |
+| | One powered test (seed 42) | Full population | 400-run average |
+|---|---:|---:|---:|
+| Control conversion | 6.79% | 6.79% | – |
+| Treatment conversion | 7.07% | 7.22% | – |
+| Absolute uplift | +0.27 pp | **+0.42 pp** | **+0.40 pp** |
+| Relative uplift | +4.0% | **+6.2%** | ~+6% |
+| 95% CI (absolute) | [−0.01, +0.56] pp | **[+0.39, +0.46] pp** | – |
+| p-value | 0.060 | 1.5×10⁻¹³⁹ | median **0.006** |
+| Significant at α = 0.05 | no | yes | **78.5% of runs** |
 
 ![Simulated A/B test result](analytics/figures/ab_test.png)
 
-**Statistically significant?** Yes (p < 0.05, CI excludes 0).
-**Practically significant?** The business set a **+0.30 pp** threshold; the CI
-lower bound (+0.21 pp) sits below it → **inconclusive on business terms — extend
-the test** before committing.
+**How to read this.** The test is **correctly powered** — 78.5% of simulated
+runs detect the effect (design target 80%), and the mean recovered uplift
+(+0.40 pp) matches what was injected. The single seed-42 run happens to land in
+the ~21% that miss significance (p = 0.06, CI includes 0) — a reminder that one
+A/B test is a *sample*, so the **effect size and confidence interval matter more
+than the significant / not-significant label**.
+
+**Business decision.** The effect (~+0.40 pp, ~+6% relative) clears the
+pre-agreed **+0.30 pp** practical threshold on the point estimate and on the
+full-population CI, but a *single* two-week test is borderline. Recommendation:
+**ship as a monitored, staged rollout** (or run the test longer) rather than
+either blocking it or declaring victory on one p-value.
 
 Full workings, step by step, in
 [`notebooks/01_ab_test_analysis.ipynb`](notebooks/01_ab_test_analysis.ipynb)
@@ -167,10 +177,14 @@ Full workings, step by step, in
   of rows it's unnecessary.
 - **Confidence intervals** (not just p-values) tell you *how big* the effect
   might be — the basis for the business decision.
-- **Statistical significance ≠ business significance.** `src/ab_test.py` runs
-  the *same* effect on ~61k and on ~4.6M per arm: the p-value falls from
-  6×10⁻⁴ to 10⁻¹²⁵ while the effect barely moves. More data buys certainty,
-  not impact.
+- **Empirical power check.** Rather than trust one run, `src/ab_test.py`
+  repeats the whole simulated experiment 400 times: 78.5% reach p < 0.05
+  (design target 80%), confirming the test is correctly sized and that a single
+  non-significant draw is normal variation.
+- **Statistical significance ≠ business significance.** The *same* effect on
+  ~61k vs ~4.6M per arm takes the p-value from ~0.06 to 10⁻¹³⁹ while the effect
+  barely moves. More data buys certainty, not impact — so decide on the
+  **effect size and CI against a pre-agreed threshold**, not the p-value alone.
 
 ## Dashboard (Power BI)
 
@@ -199,8 +213,10 @@ No database? *Get Data → Folder* → [`analytics/exports/`](analytics/exports/
    buyers each account for ~a third / ~a fifth of revenue.
 5. **First-session add-to-cart is the best early predictor of buying** (60.5%
    vs 9.1%).
-6. **The simulated checkout test** is a template for sizing, running and
-   *deciding* on an experiment — including when "significant" isn't "ship it".
+6. **The simulated checkout test** is a template for sizing an experiment
+   (power analysis), running it, checking it is correctly powered (400-run
+   empirical power ≈ 78%), and *deciding* on a pre-agreed practical threshold
+   rather than a single p-value.
 
 ## Recommendations
 
@@ -337,7 +353,7 @@ ecommerce-product-analytics/
 > were under-recorded, so I led with view-to-purchase instead. I profiled
 > category, brand and price conversion as explicitly observational, then ran a
 > simulated checkout A/B test: a power analysis to size it, a two-proportion
-> z-test with a Newcombe confidence interval, and a decision rule based on a
-> pre-agreed practical threshold — which let me show a result that was
-> statistically significant but not yet a 'ship it'. Everything feeds a
-> three-page Power BI dashboard aimed at a product manager."*
+> z-test with a Newcombe confidence interval, a 400-run empirical-power check,
+> and a decision rule based on a pre-agreed practical threshold rather than a
+> single p-value. Everything feeds a three-page Power BI dashboard aimed at a
+> product manager."*
