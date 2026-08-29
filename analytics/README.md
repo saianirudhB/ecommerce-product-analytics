@@ -21,6 +21,9 @@ and writes a CSV copy of each to [`exports/`](exports/).
 
 `ab_test_results.csv` is produced separately by `python src/ab_test.py`.
 
+`python src/charts.py` renders the PNG charts in [`figures/`](figures/) from the
+same views — those are the images embedded in the top-level README.
+
 ## Connecting Power BI
 
 **Option A — direct to PostgreSQL (recommended).** Power BI Desktop → *Get

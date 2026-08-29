@@ -56,8 +56,10 @@ contains ≥1 `purchase`.
 - A naïve "cart → purchase = users_purchased / users_carted" comes out **above
   100%** and is meaningless.
 - We therefore **lead with view → purchase**, and where a cart step is needed
-  we report a **conditional** rate: *of users who did record a cart for a
-  product, what share purchased that product* (`sql/03` section 6).
+  we report a **conditional** rate: *of the 499,096 user-product pairs that
+  recorded a cart, **52.0%** went on to purchase that product* (`sql/03`
+  section 6). That is a valid number; "cart → purchase" as
+  `users_purchased / users_carted` is not.
 - The simulated A/B test outcome is defined on **`purchase`**, never on a cart
   step, for the same reason.
 

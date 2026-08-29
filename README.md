@@ -6,11 +6,14 @@ from 42 million real e-commerce events — with SQL, Python and a Power BI-ready
 analytics layer.
 
 > **Honesty notes up front**
-> - This is a **learning portfolio project**, built with guided assistance.
-> - The dataset is real; the **A/B test is a simulation** with a fixed random
->   seed. The source data was never a randomised experiment and is not treated
->   as one.
-> - All findings are computed from the data — see [`docs/methodology.md`](docs/methodology.md).
+> - This is a **portfolio / learning project** — a realistic case study, not
+>   client work.
+> - The dataset is real; the **A/B test is an explicitly labelled simulation**
+>   with a fixed random seed. The source data was never a randomised experiment
+>   and is never treated as one.
+> - Every number in this README is computed from the data by the SQL/Python in
+>   this repo — see [`docs/methodology.md`](docs/methodology.md) for each metric
+>   definition and the descriptive / observational / simulated / causal split.
 
 ---
 
@@ -63,11 +66,15 @@ inside the simulation.
 
 **Session-level (stricter, same-visit):** view → purchase = **6.8%**.
 
+![User conversion funnel](analytics/figures/funnel.png)
+
 \* **The cart step is unreliable in this data.** 53.5% of purchased
 user-product pairs have *no* `cart` event, so `users_purchased` actually
-exceeds `users_carted`. We therefore **report view → purchase as the true
-conversion metric** and treat cart only as a conditional signal. This is a data
-limitation, documented rather than hidden.
+exceeds `users_carted` and a naïve "cart → purchase" rate exceeds 100%. We
+therefore **report view → purchase as the true conversion metric**, and where a
+cart step is genuinely needed we use a *conditional* rate instead: of the
+499,096 pairs that did record a cart, **52.0%** were later purchased. This is a
+data limitation, documented rather than hidden.
 
 **Biggest drop-off:** the overwhelming majority of product viewers (≈88%)
 never purchase — the discovery → purchase gap is where the value is, not any
@@ -92,6 +99,9 @@ day and return to buy on another.
   1.7% (sub-10) → 2.7% (100–250) → 2.4% (500+). The mid-range bump is mostly
   smartphone category mix, **not evidence that price is a conversion lever**.
 
+![Top categories by conversion](analytics/figures/category_conversion.png)
+![Price band vs conversion](analytics/figures/price_conversion.png)
+
 ## Customer Metrics
 
 *(Single month — "repeat" means "within October".)*
@@ -104,10 +114,12 @@ day and return to buy on another.
 | Frequent (4+ days) | 18,882 | 0.6% | 33.4% |
 
 - **Revenue is concentrated:** the top 1% of buyers drive ~21% of buyer
-  revenue; the top 10% drive ~47%.
+  revenue, the top 5% ~43%, and the top 10% ~56%.
 - **26% of buyers** purchased on more than one day within the month.
 - **Strongest behavioural signal:** users who add to cart in their **first
   session** go on to buy at **60.5%**, vs **9.1%** for everyone else.
+
+![Users vs revenue by segment](analytics/figures/segment_value.png)
 
 ## A/B Test (Simulated)
 
@@ -131,10 +143,16 @@ baseline = **6.80%**.
 | 95% CI (absolute) | | **[+0.21 pp, +0.78 pp]** |
 | z / p-value | | 3.42 / **0.0006** |
 
+![Simulated A/B test result](analytics/figures/ab_test.png)
+
 **Statistically significant?** Yes (p < 0.05, CI excludes 0).
 **Practically significant?** The business set a **+0.30 pp** threshold; the CI
 lower bound (+0.21 pp) sits below it → **inconclusive on business terms — extend
 the test** before committing.
+
+Full workings, step by step, in
+[`notebooks/01_ab_test_analysis.ipynb`](notebooks/01_ab_test_analysis.ipynb)
+(pre-executed; shares its code with `src/ab_test.py`).
 
 ## Statistical Methodology
 
@@ -151,6 +169,21 @@ the test** before committing.
   the *same* effect on ~61k and on ~4.6M per arm: the p-value falls from
   6×10⁻⁴ to 10⁻¹²⁵ while the effect barely moves. More data buys certainty,
   not impact.
+
+## Dashboard (Power BI)
+
+A 3-page dashboard for a **Product Manager** (spec + field mapping in
+[`dashboard/README.md`](dashboard/README.md)):
+
+1. **Executive Overview** — users, sessions, revenue, the funnel, daily conversion.
+2. **Product Analytics** — category / brand / price conversion, customer segments.
+3. **A/B Experiment** — control vs treatment, uplift, CI, p-value, and the
+   decision (with the "simulated" banner and limitations).
+
+**How to connect:** Power BI Desktop → *Get Data → PostgreSQL* →
+`localhost:5433` / `ecommerce_analytics`, import the `analytics` schema views.
+No database? *Get Data → Folder* → [`analytics/exports/`](analytics/exports/)
+(the CSVs are committed).
 
 ## Key Findings
 
@@ -226,14 +259,16 @@ make psql                                        # then \i sql/01_data_quality.s
 # 6. Build the analytics layer + Power BI CSV extracts
 python src/metrics.py                            # or: make analytics
 
-# 7. Run the simulated A/B test
+# 7. Run the simulated A/B test + regenerate the charts
 python src/ab_test.py
+python src/charts.py                             # writes analytics/figures/*.png
 
-# 8. Explore the notebook
+# 8. Explore the notebook (already executed in the repo)
 jupyter lab notebooks/01_ab_test_analysis.ipynb
 ```
 
 Add another month later: `python src/ingestion.py --month 2019-Nov`.
+`make all` runs steps 4, 6, 7 in order.
 
 ## Project Structure
 
@@ -259,12 +294,14 @@ ecommerce-product-analytics/
 │   ├── db.py                     # connection helpers (reads .env)
 │   ├── ingestion.py              # bulk COPY loader
 │   ├── metrics.py                # builds analytics.* views + CSV exports
-│   └── ab_test.py                # power analysis + two-proportion test
+│   ├── ab_test.py                # power analysis + two-proportion test
+│   └── charts.py                 # renders the PNG charts from the views
 ├── notebooks/
-│   └── 01_ab_test_analysis.ipynb # the A/B test, taught step by step
+│   └── 01_ab_test_analysis.ipynb # the A/B test, taught step by step (pre-run)
 ├── analytics/
 │   ├── README.md
-│   └── exports/*.csv             # small, committed, Power BI-ready
+│   ├── exports/*.csv             # small, committed, Power BI-ready
+│   └── figures/*.png             # charts used in this README
 ├── dashboard/README.md           # 3-page Power BI build spec
 └── docs/methodology.md           # metric definitions + claim taxonomy
 ```

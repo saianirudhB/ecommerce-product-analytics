@@ -145,6 +145,7 @@ SELECT
                                                         AS cart_to_purchase_pct_conditional
 FROM carted c
 LEFT JOIN purchased p USING (user_id, product_id);
+-- Result on Oct 2019: 499,096 carted pairs, 52.0% later purchased.
 
 
 -- 4. FUNNEL BY DAY (is conversion stable over the month?) --------

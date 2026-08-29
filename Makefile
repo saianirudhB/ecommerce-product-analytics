@@ -1,7 +1,7 @@
 # Convenience commands. Run `make help` to see them.
 # (Make is just a task runner here - each target is a shell shortcut.)
 
-.PHONY: help up down logs psql ingest ingest-nov indexes analytics test clean
+.PHONY: help up down logs psql ingest ingest-nov indexes analytics charts abtest notebook all test clean
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -32,6 +32,18 @@ indexes: ## (Re)build indexes and ANALYZE
 
 analytics: ## Rebuild analytics tables + CSV extracts for Power BI
 	python src/metrics.py
+
+charts: ## Regenerate the PNG charts in analytics/figures/
+	python src/charts.py
+
+abtest: ## Run the simulated A/B test (writes ab_test_results.csv)
+	python src/ab_test.py
+
+notebook: ## Re-execute the A/B test notebook in place
+	python -m jupyter nbconvert --to notebook --execute --inplace \
+		--ExecutePreprocessor.timeout=300 notebooks/01_ab_test_analysis.ipynb
+
+all: analytics abtest charts ## Rebuild every analytical output
 
 test: ## Run data-quality checks
 	docker compose exec -T db psql -U analyst -d ecommerce_analytics -f /dev/stdin < sql/01_data_quality.sql
