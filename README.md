@@ -86,12 +86,14 @@ the month-level figures are representative. It is lower than the 11.5%
 *monthly* user rate because the monthly rate also counts users who view on one
 day and return to buy on another.
 
+![Daily conversion trend](analytics/figures/daily_trend.png)
+
 ## Product Metrics
 
 *(Observational — differences reflect who shops each category, not a lever.)*
 
 - **Category conversion** ranges from ~1% to **12.3%** (`electronics.smartphone`,
-  1.3M viewers). Other strong converters: `appliances.iron` (10.0%),
+  1.3M viewers). Other strong converters: `appliances.iron` (~9.9%),
   `electronics.audio.headphone` (8.8%), `appliances.kitchen.washer` (7.9%).
 - **Revenue** is extremely concentrated: **`electronics.smartphone` alone is
   68% of all purchase-event revenue**; the next category is under 10%.
