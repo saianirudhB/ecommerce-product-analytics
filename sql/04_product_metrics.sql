@@ -6,6 +6,11 @@
 -- width_bucket() for price banding, HAVING to filter aggregates,
 -- window functions for ranking (RANK / percent share).
 --
+-- PERFORMANCE NOTE: several queries here scan all 42M rows and compute
+-- per-product medians, so this file takes ~5-6 minutes end to end on a laptop.
+-- For repeated/interactive use, query the pre-built analytics.* views instead
+-- (see src/metrics.py) - they hold the same numbers.
+--
 -- IMPORTANT: this is OBSERVATIONAL. "Category X converts higher" does NOT mean
 -- "moving traffic to X will raise conversion" - the shoppers, intent and price
 -- mix differ. We describe associations, we do not claim causes.
