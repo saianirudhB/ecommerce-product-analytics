@@ -1,0 +1,12 @@
+metric,value
+events,42448764.0
+users,3022290.0
+sessions,9244421.0
+purchase_events,742849.0
+purchase_revenue,229957502.27
+pct_events_view,96.07
+users_viewed,3022130.0
+users_carted,337117.0
+users_purchased,347118.0
+view_to_cart_pct,11.15
+view_to_purchase_pct,11.49

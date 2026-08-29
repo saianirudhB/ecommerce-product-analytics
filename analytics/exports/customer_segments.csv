@@ -1,0 +1,5 @@
+segment,users,pct_users,revenue,pct_revenue,avg_sessions,avg_active_days,avg_order_value
+one_time,256514,8.5,86204810.36,37.5,5.6,3.3,267.67
+frequent,18882,0.6,76709124.28,33.4,18.3,9.3,353.93
+occasional,71722,2.4,67043567.63,29.2,9.8,5.3,295.11
+browser,2675172,88.5,0.0,0.0,2.5,1.9,

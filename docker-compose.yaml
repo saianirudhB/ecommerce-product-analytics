@@ -1,0 +1,50 @@
+# Docker Compose defines the services this project needs.
+# One command -> `docker compose up -d` -> a ready PostgreSQL database.
+#
+# Why Docker: a database that behaves identically on any machine, is thrown away
+# and rebuilt with one command, and never touches the laptop's own PostgreSQL.
+
+services:
+  db:
+    image: postgres:16
+    container_name: ecom_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      # host:container  -> connect from the host at localhost:5433
+      - "${POSTGRES_HOST_PORT}:5432"
+    volumes:
+      # Persistent storage: data survives `docker compose down` and restarts.
+      - pgdata:/var/lib/postgresql/data
+      # Scripts in db/init/ run automatically the FIRST time the volume is created.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Optional: a Jupyter environment in Docker so notebooks are reproducible too.
+  # Started only when you ask for it:  docker compose --profile notebook up -d
+  notebook:
+    image: jupyter/scipy-notebook:python-3.11
+    container_name: ecom_jupyter
+    profiles: ["notebook"]
+    ports:
+      - "8888:8888"
+    environment:
+      JUPYTER_ENABLE_LAB: "yes"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      - ./:/home/jovyan/work
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      start-notebook.sh --NotebookApp.token='' --NotebookApp.password=''
+
+volumes:
+  pgdata:

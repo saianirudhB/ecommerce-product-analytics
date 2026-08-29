@@ -1,0 +1,20 @@
+# Python dependencies for the host virtual environment.
+#
+# Install:
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# Versions are given as lower bounds so pip can pick builds that match your
+# Python version. Tested with Python 3.11-3.14.
+
+psycopg[binary]>=3.2      # PostgreSQL driver - powers the fast COPY bulk load
+pandas>=2.2               # dataframes / tabular analysis
+numpy>=1.26               # numerical arrays
+scipy>=1.11               # statistical tests (two-proportion z, chi-square, Fisher)
+matplotlib>=3.8           # charts in the notebook
+statsmodels>=0.14         # proportion confidence intervals & power analysis
+jupyter>=1.0              # run the notebook
+python-dotenv>=1.0        # load the .env file
+sqlalchemy>=2.0           # lets pandas.read_sql talk to PostgreSQL
+tabulate>=0.9             # pretty console tables

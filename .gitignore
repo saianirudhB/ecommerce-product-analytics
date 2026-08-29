@@ -1,0 +1,30 @@
+# ---- Secrets ----
+.env
+*.env
+!.env.example
+
+# ---- Raw data (large, do NOT commit) ----
+data/raw/*
+!data/raw/.gitkeep
+*.csv
+*.csv.gz
+*.zip
+# but DO allow the small Power BI extracts we generate on purpose
+!analytics/exports/*.csv
+
+# ---- Python ----
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.python-version
+
+# ---- Docker ----
+# named volumes are managed by Docker, nothing to ignore here
+
+# ---- OS / editor ----
+.DS_Store
+.idea/
+.vscode/
+*.swp

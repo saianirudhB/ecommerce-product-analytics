@@ -1,0 +1,10 @@
+-- Not auto-run (filename ends .disabled). src/ingestion.py runs these
+-- statements AFTER loading each month, so the bulk COPY stays fast.
+
+CREATE INDEX IF NOT EXISTS idx_events_type        ON events (event_type);
+CREATE INDEX IF NOT EXISTS idx_events_user        ON events (user_id);
+CREATE INDEX IF NOT EXISTS idx_events_session     ON events (user_session);
+CREATE INDEX IF NOT EXISTS idx_events_product     ON events (product_id);
+CREATE INDEX IF NOT EXISTS idx_events_time        ON events (event_time);
+CREATE INDEX IF NOT EXISTS idx_events_type_user   ON events (event_type, user_id);
+ANALYZE events;
