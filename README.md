@@ -344,15 +344,6 @@ ecommerce-product-analytics/
   simulated / causal claims, and turning analysis into **testable
   recommendations** rather than assertions.
 
-### An interview-ready summary
-
-> *"I built an e-commerce product-analytics case study on 42M REES46
-> clickstream events. I stood up PostgreSQL in Docker, bulk-loaded the data
-> with `COPY`, and used SQL CTEs and window functions to build a user-level
-> conversion funnel — which surfaced a data-quality issue where cart events
-> were under-recorded, so I led with view-to-purchase instead. I profiled
-> category, brand and price conversion as explicitly observational, then ran a
-> simulated checkout A/B test: a power analysis to size it, a two-proportion
 > z-test with a Newcombe confidence interval, a 400-run empirical-power check,
 > and a decision rule based on a pre-agreed practical threshold rather than a
 > single p-value. Everything feeds a three-page Power BI dashboard aimed at a
