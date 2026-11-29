@@ -76,4 +76,4 @@ python src/charts.py
 - The A/B test is simulated, so it shows the method, not a real result.
 
 Saianirudh Boorla
-[LinkedIn](https://www.linkedin.com/in/sai-anirudh-boorla/)
+[LinkedIn](https://www.linkedin.com/in/sai-anirudh-boorla-17a110142/)
