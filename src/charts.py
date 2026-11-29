@@ -2,7 +2,7 @@
 
 WHAT : reads the analytics.* views and writes a handful of clean PNG charts to
        analytics/figures/, used in the README and the dashboard spec.
-WHY  : a reviewer should see the findings, not just the code that made them.
+WHY  : readers should see the findings, not just the code that made them.
 
 Run:  python src/charts.py   (needs `python src/metrics.py` to have run first)
 """
